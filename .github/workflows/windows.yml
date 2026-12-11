@@ -1,0 +1,19 @@
+name: Gerar executavel Windows
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python -m pytest -q
+      - run: python -m PyInstaller --noconfirm --clean --onefile --name ColetorConsorcios-Piloto --collect-all playwright --add-data "portals.json;." --add-data "approved_sources.json;." app.py
+      - run: .\dist\ColetorConsorcios-Piloto.exe --worker report --out smoke-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ColetorConsorcios-Windows-Piloto
+          path: dist/ColetorConsorcios-Piloto.exe

@@ -1,0 +1,30 @@
+COLETOR DE CONSORCIOS - PILOTO WINDOWS
+
+Este pacote contém código e receitas de compilação, NÃO contém o EXE.
+
+OPÇÃO 1 - GitHub Actions (sem Python no seu computador)
+1. Crie um repositório privado no GitHub.
+2. Envie todos os arquivos deste pacote, inclusive .github/workflows/windows.yml.
+3. Abra Actions > Gerar executavel Windows > Run workflow.
+4. Após sucesso, baixe o artifact ColetorConsorcios-Windows-Piloto.
+5. Extraia o EXE e teste no Windows antes de enviar ao Jean.
+
+OPÇÃO 2 - Windows com Python 3.12 instalado
+Execute GerarExecutavel.bat. O EXE será criado em dist.
+
+USO DO PILOTO
+Abra o EXE, escolha a pasta, mantenha CISVALE e limite 30 para o primeiro teste.
+Clique Coletar / retomar. Para identificar fontes externas, use o botão Fontes externas,
+revise o vínculo de cada URL e autorize somente as relacionadas ao consórcio.
+Rode novamente após autorizar. Use Preparar PDFs para conversões suportadas.
+Relatórios em 03-Relatorios. Para continuar uma coleta, use a mesma pasta.
+
+LIMITAÇÕES
+Não é versão final. Quatro testes locais do motor passaram. Interface e EXE não
+foram testados no Windows. Não houve coleta completa real dos 42 portais.
+Filtros dinâmicos e portais externos podem exigir adaptadores adicionais.
+Edge é necessário se optar pela renderização SPA experimental. LibreOffice é
+necessário para conversão de documentos Office. OCR não é acionado pela GUI.
+Não declare cobertura completa somente porque a execução terminou.
+O EXE não foi assinado digitalmente. Não desative proteções do Windows.
+Nenhuma IA é usada durante a execução.
