@@ -23,7 +23,7 @@ def main():
     entity=tk.StringVar(value='ceara/cisvale'); ttk.Label(frame,text='Consórcio ou estado').pack(anchor='w',pady=(12,0))
     ttk.Combobox(frame,textvariable=entity,values=['all','ceara','bahia']+[e for e,u in crawler.seeds()],state='readonly').pack(fill='x')
     browser=tk.BooleanVar(value=False); ttk.Checkbutton(frame,text='Usar Microsoft Edge para SPA (experimental)',variable=browser).pack(anchor='w')
-    limit=tk.StringVar(value='30'); line=ttk.Frame(frame); line.pack(fill='x'); ttk.Label(line,text='Limite de páginas por consórcio (0 = sem limite): ').pack(side='left'); ttk.Entry(line,textvariable=limit,width=8).pack(side='left')
+    limit=tk.StringVar(value='0'); line=ttk.Frame(frame); line.pack(fill='x'); ttk.Label(line,text='Limite de páginas por consórcio (0 = sem limite): ').pack(side='left'); ttk.Entry(line,textvariable=limit,width=8).pack(side='left')
     status=tk.StringVar(value='Pronto para teste.'); ttk.Label(frame,textvariable=status).pack(anchor='w',pady=8)
     buttons=ttk.Frame(frame); buttons.pack(fill='x'); log=tk.Text(frame,height=16,wrap='word'); log.pack(fill='both',expand=True,pady=10)
     events=queue.Queue(); proc=None

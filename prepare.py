@@ -23,10 +23,18 @@ def main():
     p=argparse.ArgumentParser(); p.add_argument('--out',default='Acervo-Consorcios'); p.add_argument('--office',default=shutil.which('soffice') or (r'C:\Program Files\LibreOffice\program\soffice.exe' if Path(r'C:\Program Files\LibreOffice\program\soffice.exe').exists() else '')); p.add_argument('--ocr',action='store_true'); a=p.parse_args()
     c=Collector(a.out); rows=c.db.execute('SELECT entity,url,original,pdf,quality FROM documents').fetchall()
     for e,u,orig,pdf,q in rows:
-        original=Path(orig); folder=c.out/'02-PDFs-Para-IA'/e; folder.mkdir(parents=True,exist_ok=True); dest=Path(pdf) if pdf else folder/(original.name+'.pdf'); tmp=dest.with_suffix('.part.pdf')
+        original=Path(orig)
+        is_pdf=original.suffix.lower()=='.pdf'
+        folder=c.out/'02-PDFs-Para-IA'/e
+        dest=Path(pdf) if pdf else folder/(original.name if is_pdf else original.name+'.pdf')
+        tmp=dest.with_suffix('.part.pdf')
         try:
-            if not pdf or not dest.exists(): convert(original,tmp,a.office); 
-            if tmp.exists():
+            if not dest.exists() or (not pdf and not is_pdf):
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                if is_pdf:
+                    shutil.copy2(original,tmp)
+                else:
+                    convert(original,tmp,a.office)
                 with fitz.open(tmp) as d:
                     if not len(d): raise RuntimeError('PDF vazio')
                 tmp.replace(dest)
