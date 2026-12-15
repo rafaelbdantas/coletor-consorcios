@@ -142,7 +142,7 @@ class Collector:
             if not dest.exists(): shutil.copy2(path,dest)
             pdf=str(dest)
         self.db.execute('INSERT OR REPLACE INTO documents VALUES(?,?,?,?,?,?,?)',(e,u,source,sha,str(path),pdf,quality))
-    def run(self,e,seed,scan=False):
+    def run(self,e,seed,scan=False,pdf_only=False):
         approved=self.approved.get(e,[]); self.add(e,seed,'seed')
         for u in approved: self.add(e,u,'approved')
         self.db.commit(); n=0
@@ -157,7 +157,8 @@ class Collector:
                 else:
                     with self.fetch(u,e,seed,approved)[0] as r:
                         final=r.url; it=r.iter_content(65536); first=next(it,b''); ct=r.headers.get('Content-Type','').lower()
-                        html=not first.lstrip().startswith(b'%PDF-') and ('text/html' in ct or first.lstrip().lower().startswith((b'<!doctype html',b'<html')))
+                        is_pdf=first.lstrip().startswith(b'%PDF-')
+                        html=not is_pdf and ('text/html' in ct or first.lstrip().lower().startswith((b'<!doctype html',b'<html')))
                         if html:
                             if looks_file(u): raise RuntimeError('link de arquivo retornou HTML')
                             data=bytearray(first)
@@ -169,6 +170,8 @@ class Collector:
                                 self.observe(e,u,'SPA requer validação de rotas e APIs')
                                 if self.browser: self.links(e,u,self.render(u,seed,approved),seed,approved)
                         elif scan: status='candidate'
+                        elif pdf_only and not is_pdf and 'pdf' not in ct:
+                            status='skipped_non_pdf'; detail='Ignorado no modo somente PDFs'
                         else: self.save(e,u,source,r,first,it)
             except Exception as ex: status='failed'; detail=str(ex); print('FALHA:',detail,flush=True)
             self.db.execute('UPDATE queue SET status=?,detail=? WHERE entity=? AND url=?',(status,detail,e,u)); self.db.commit()
@@ -182,13 +185,17 @@ class Collector:
         print('Relatórios:',folder,flush=True)
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('mode',choices=['scan','download','retry','report']); p.add_argument('--out',default='Acervo-Consorcios'); p.add_argument('--entity',default='all'); p.add_argument('--max-pages',type=int,default=0); p.add_argument('--delay',type=float,default=1.5); p.add_argument('--browser',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('mode',choices=['scan','download','retry','report']); p.add_argument('--out',default='Acervo-Consorcios'); p.add_argument('--entity',default='all'); p.add_argument('--max-pages',type=int,default=0); p.add_argument('--delay',type=float,default=1.5); p.add_argument('--browser',action='store_true')
+    p.add_argument('--pdf-only',action='store_true',help='Baixa somente PDFs e continua navegando pelas páginas')
+    a=p.parse_args()
     c=Collector(a.out,a.delay,a.browser,a.max_pages)
     if a.mode=='report': c.report(); return
     selected=[(e,u) for e,u in seeds() if a.entity=='all' or e==a.entity or e.startswith(a.entity+'/')]
     if not selected: p.error('entidade desconhecida')
     for e,u in selected:
         if a.mode!='scan': c.db.execute("UPDATE queue SET status='pending' WHERE entity=? AND status='candidate'",(e,))
+        if a.mode!='scan' and not a.pdf_only:
+            c.db.execute("UPDATE queue SET status='pending' WHERE entity=? AND status='skipped_non_pdf'",(e,))
         if a.mode=='retry': c.db.execute("UPDATE queue SET status='pending' WHERE entity=? AND status='failed'",(e,))
-        c.db.commit(); c.run(e,u,a.mode=='scan')
+        c.db.commit(); c.run(e,u,a.mode=='scan',pdf_only=a.pdf_only)
 if __name__=='__main__': main()

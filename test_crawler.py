@@ -2,6 +2,8 @@ from crawler import seeds, in_scope, canonical, looks_file, safe_name, Collector
 import fitz
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
+import sys
+import crawler
 
 def test_seeds():
     assert len(seeds())==42
@@ -33,3 +35,48 @@ def test_download(tmp_path):
         assert c.db.execute('SELECT count(*) FROM external').fetchone()[0]==1
         assert len(list((tmp_path/'02-PDFs-Para-IA').rglob('*.pdf')))==1
     finally: server.shutdown(); server.server_close()
+
+
+def test_pdf_only_resumes_other_formats_when_disabled(tmp_path, monkeypatch):
+    with fitz.open() as doc:
+        doc.new_page()
+        pdf = doc.tobytes()
+    responses = {
+        '/robots.txt': ('text/plain', b'User-agent: *\nAllow: /'),
+        '/': ('text/html', b'<a href="/publicacoes?pagina=3">Publicacoes</a>'),
+        '/publicacoes?pagina=3': ('text/html', b'<a href="/ficha">Ficha</a>'),
+        '/ficha': ('text/html', b'<a href="/anexo">PDF</a><a href="/nota.txt">Texto</a>'),
+        '/anexo': ('application/octet-stream', pdf),
+        '/nota.txt': ('text/plain', b'Outro formato'),
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            content_type, body = responses[self.path]
+            self.send_response(200)
+            self.send_header('Content-Type', content_type)
+            self.end_headers()
+            self.wfile.write(body)
+
+    with HTTPServer(('127.0.0.1', 0), Handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        seed = f'http://127.0.0.1:{server.server_port}/'
+        monkeypatch.setattr(crawler, 'seeds', lambda: [('test', seed)])
+        monkeypatch.setattr(Collector, 'throttle', lambda self, url: None)
+        args = ['crawler.py', 'download', '--out', str(tmp_path)]
+        try:
+            monkeypatch.setattr(sys, 'argv', args + ['--pdf-only'])
+            crawler.main()
+            db = Collector(tmp_path).db
+            try:
+                assert db.execute('SELECT url FROM documents').fetchall() == [(seed + 'anexo',)]
+                assert db.execute('SELECT status FROM queue WHERE url=?', (seed + 'nota.txt',)).fetchone() == ('skipped_non_pdf',)
+                monkeypatch.setattr(sys, 'argv', args)
+                crawler.main()
+                assert db.execute('SELECT url FROM documents ORDER BY url').fetchall() == [(seed + 'anexo',), (seed + 'nota.txt',)]
+            finally:
+                db.close()
+        finally:
+            server.shutdown()
+            thread.join()

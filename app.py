@@ -23,6 +23,7 @@ def main():
     entity=tk.StringVar(value='ceara/cisvale'); ttk.Label(frame,text='Consórcio ou estado').pack(anchor='w',pady=(12,0))
     ttk.Combobox(frame,textvariable=entity,values=['all','ceara','bahia']+[e for e,u in crawler.seeds()],state='readonly').pack(fill='x')
     browser=tk.BooleanVar(value=False); ttk.Checkbutton(frame,text='Usar Microsoft Edge para SPA (experimental)',variable=browser).pack(anchor='w')
+    pdf_only=tk.BooleanVar(value=True); ttk.Checkbutton(frame,text='Baixar somente PDFs',variable=pdf_only).pack(anchor='w')
     limit=tk.StringVar(value='0'); line=ttk.Frame(frame); line.pack(fill='x'); ttk.Label(line,text='Limite de páginas por consórcio (0 = sem limite): ').pack(side='left'); ttk.Entry(line,textvariable=limit,width=8).pack(side='left')
     status=tk.StringVar(value='Pronto para teste.'); ttk.Label(frame,textvariable=status).pack(anchor='w',pady=8)
     buttons=ttk.Frame(frame); buttons.pack(fill='x'); log=tk.Text(frame,height=16,wrap='word'); log.pack(fill='both',expand=True,pady=10)
@@ -35,6 +36,8 @@ def main():
         except Exception: messagebox.showerror('Erro','Informe uma pasta válida e limite inteiro não negativo.'); return
         base=[sys.executable] if getattr(sys,'frozen',False) else [sys.executable,str(Path(__file__).resolve())]
         args=['--prepare','--out',str(out)] if mode=='prepare' else ['--worker',mode,'--out',str(out),'--entity',entity.get(),'--max-pages',str(n)]+(['--browser'] if browser.get() else [])
+        if mode in ('download','retry') and pdf_only.get():
+            args.append('--pdf-only')
         env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUNBUFFERED='1')
         try: proc=subprocess.Popen(base+args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         except Exception as exc: messagebox.showerror('Erro',str(exc)); return
