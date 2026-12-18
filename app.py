@@ -7,6 +7,10 @@ import crawler, prepare
 def main():
     if len(sys.argv)>1 and sys.argv[1] in ('--worker','--prepare'):
         mode=sys.argv.pop(1)
+        # A interface decodifica a saída do processo filho como UTF-8.
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None:
+                stream.reconfigure(encoding='utf-8', errors='backslashreplace')
         if mode=='--worker': crawler.main()
         else: prepare.main()
         return
